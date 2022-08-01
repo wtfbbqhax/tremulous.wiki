@@ -1,3 +1,7 @@
+
+![image](https://user-images.githubusercontent.com/7323455/182070662-404badc9-9f6b-4873-8796-eb7a33decc32.png)
+
+
 Welcome to the tremulous wiki!
 
 Here you will find all necessary documentation to become a successful open source contributor.
