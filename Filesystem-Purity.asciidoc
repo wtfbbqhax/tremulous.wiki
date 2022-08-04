@@ -7,7 +7,8 @@ The filesystem purity is an enforcement where the remote server requires clients
 
 The client setups 2 tables of packs, based on the `serverinfo` received at connection time, *loaded paks* and *referenced paks*.
 
-*Loaded Paks:*
+## *Loaded Paks:* 
+
 
 from the source code
 
@@ -18,33 +19,112 @@ from the source code
 
 In code, this table is
 
-```
+```cpp
 fs_serverPakNames[4096] // pak name
 fs_serverPaks[4096]     // pak checksum
 ```
 
+> *NOTE: This appears to be the most important, see FS_ReorderPurePaks below*
 
-- *Referenced Paks:*
+## *Referenced Paks:*
+
+From the source code:
 
 > The checksums and names of the pk3 files referenced at the server
 > are sent to the client and stored here. The client will use these
 > checksums to see if any pk3 files need to be auto-downloaded.
 
-```
+```cpp
 fs_serverReferencedPakNames[4096] // pak name
 fs_serverReferencedPaks[4096]     // pak checksum
 ```
 
+> *NOTE: These 2 lists do share some overlap*
+> ```cpp
+> (char *) $124 = 0x0000000101e00218 "slacker/vms-gpp1-bunker_220207-144309"
+> p fs_serverPakNames[0]
+> (char *) $125 = 0x0000000101dfdcb0 "vms-gpp1-bunker_220207-144309"
+> p fs_serverPakNames[1]
+> (char *) $126 = 0x0000000101dfdd10 "data-bunker"
+> p fs_serverReferencedPakNames[1]
+> (char *) $127 = 0x0000000101e00280 "slacker/data-bunker"
+> p fs_numServerReferencedPaks
+> ```
+>
+> However, it's not perfect and even possibly problematic
+> ```cpp
+> p fs_serverReferencedPakNames[2]
+> (char *) $132 = 0x0000000101e002d0 "base/map-atcs-1.1.0"
+> p fs_serverPakNames[2]
+> (char *) $133 = 0x0000000101dfdd58 "vms-1.1.0"
+> ```
+
+
+# Connection, Pack Loading
 
 A server will also transmit a "Checksum Feed Key" which is pseudo-random generated. A server may generate multiple of these over the lifetime of a clients connection and it's algorithm tries to guarentee that any new key is _greater than_ the value of the previous. 
 
 *Client Connection state:*
-```
+```cpp
+clientconnection_t:
     int checksumFeed;  // from the server for checksum calculations
-
 ```
 
-*Server state*
+After the client parses the pak names and checksums, it will begin the operation of loading, starting with a call to FS_ConditionalRestart, passing the checksum feed with it. 
+
+If the checksum feed read from the gamestate does not match what the client previously obtained the whole Filesystem state is restarted. 
+Otherwise, the client is assumed to have the correct state, and will only attempt to re-order the list of packs to match that of the server.
+
+```cpp
+    if (checksumFeed != fs_checksumFeed)
+        FS_Restart(checksumFeed);
+
+    else if (fs_numServerPaks && !fs_reordered)
+        FS_ReorderPurePaks();
+```
+
+The ReorderingPurePaks function will iteratively search for the matching "pure" paks in the clients loaded `fs_searchpaths`
+```cpp
+    auto p_insert_index = &fs_searchpaths;
+    for (int i = 0; i < fs_numServerPaks; i++)
+    {
+        // track the pointer-to-current-item
+        auto p_previous = p_insert_index;
+        for (auto s = *p_insert_index; s; s = s->next)
+        {
+            // the part of the list before p_insert_index has been sorted already
+            if (s->pack && fs_serverPaks[i] == s->pack->checksum)
+```
+
+
+## Downloads
+
+After reshuffling the entire filesystem view of the world, call to CL_InitDownloads() 
+
+> *NOTE: Cascading pile of bullshit*
+
+A call to `FS_ComparePaks` will check that all "ReferencedPaks" exist in the client (checksum matches).
+If they are not found, the paks are converted into "download strings" in the format:
+
+```
+@pakName.pk3@pakName2.pk3@pakName3.pk3
+```
+
+The client will also compare the name of the paks to all pack to any packages in gamedir folders. (FS_SV_FileExists) If a conflicting package name is found, the downloaded pack will get a new name 
+```cpp
+                {
+                    char st[MAX_ZPATH];
+                    // We already have one called this, we need to download it to another name
+                    // Make something up with the checksum in it
+                    Com_sprintf(st, sizeof(st), "%s.%08x.pk3", fs_serverReferencedPakNames[i],
+                        fs_serverReferencedPaks[i]);
+                    Q_strcat(neededpaks, len, st);
+                }
+```
+
+> *NOTE: MAX_ZPATH is 256, which will likely cause truncation and allow not so arbitrary file overwrites. 
+
+## *Server state*
 
 sv_init.cpp
 ```cpp
