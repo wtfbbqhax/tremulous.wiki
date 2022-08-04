@@ -53,6 +53,7 @@ void Com_InitHunkMemory( void )
     Cmd_AddCommand( "hunksmalllog", Hunk_SmallLog );
 
 }
+```
 
 Init should probably be called only a single time ever, from `main()`.
 
