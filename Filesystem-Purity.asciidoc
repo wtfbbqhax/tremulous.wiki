@@ -3,7 +3,7 @@
 The filesystem purity is an enforcement where the remote server requires clients to only load the same paks. This is both an anti-cheat as it prevents loading hacked cgames and ui modules, and it enforces compatibility with modded servers.
 
 > *NOTE:
-> A server can theoretically transmit up to `2 x 4096` pak names total.*
+> A server can theoretically transmit up to `2 x 4096` pak names total.* but unlikely as the MAX_GAMESTATE_CHARS is 16000 bytes.
 
 The client setups 2 tables of packs, based on the `serverinfo` received at connection time, *loaded paks* and *referenced paks*.
 
@@ -34,5 +34,32 @@ fs_serverPaks[4096]     // pak checksum
 fs_serverReferencedPakNames[4096] // pak name
 fs_serverReferencedPaks[4096]     // pak checksum
 ```
+
+
+A server will also transmit a "Checksum Feed Key" which is pseudo-random generated. A server may generate multiple of these over the lifetime of a clients connection and it's algorithm tries to guarentee that any new key is _greater than_ the value of the previous. 
+
+*Client Connection state:*
+```
+    int checksumFeed;  // from the server for checksum calculations
+
+```
+
+*Server state*
+
+sv_init.cpp
+```cpp
+628:    sv.checksumFeed = (((int)rand() << 16) ^ rand()) ^ Com_Milliseconds();
+629:    FS_Restart(sv.checksumFeed);
+644:    sv.checksumFeedServerId = sv.serverId;
+```
+
+sv_client.cpp:
+```
+659:	MSG_WriteLong( &msg, sv.checksumFeed);
+1117:			// we may get incoming cp sequences from a previous checksumFeed, which we need to ignore
+1119:			if (atoi(pArg) < sv.checksumFeedServerId)
+1206:			nChkSum1 = sv.checksumFeed;
+```
+
 > *NOTE:
 > The code that implements both of these are duplicated code that should be made DRY.*
