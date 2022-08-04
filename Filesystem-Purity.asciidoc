@@ -122,7 +122,26 @@ The client will also compare the name of the paks to all pack to any packages in
                 }
 ```
 
-> *NOTE: MAX_ZPATH is 256, which will likely cause truncation and allow not so arbitrary file overwrites. 
+> *WARNING: MAX_ZPATH is 256, which will likely cause truncation and allow not so arbitrary file overwrites. 
+
+> *WARNING:* The logic to detect overflowing the buffer is super sketchy
+> ```cpp
+>                 // Find out whether it might have overflowed the buffer and don't add this file to
+>                 // the
+>                 // list if that is the case.
+>                 if (strlen(origpos) + (origpos - neededpaks) >= (len - 1))
+>                 {
+>                     *origpos = '\0';
+>                     break;
+>                 }
+> ```
+
+The resulting output from ComparePaks, of paks that must be downloaded is stored in `clc.downloadList`
+
+```cpp
+p clc.downloadList
+(char[1024]) $137 = "@slacker/vms-gpp1-bunker_220207-144309.pk3@slacker/vms-gpp1-bunker_220207-144309.pk3@slacker/data-bunker.pk3@slacker/data-bunker.pk3\0"
+```
 
 ## *Server state*
 
