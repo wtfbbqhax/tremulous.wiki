@@ -1,5 +1,35 @@
 In practice, the hunk memory is just a pre-allocated mempool for the mutable state of the game engine and it's modules. 
 
+# 
+```cpp
+/*
+============================
+CL_StartHunkUsers
+
+After the server has cleared the hunk, these will need to be restarted
+This is the only place that any of these functions are called from
+============================
+*/
+
+void CL_StartHunkUsers(bool rendererOnly)
+
+        cls.rendererStarted = true;
+        CL_InitRenderer();
+
+
+        cls.soundStarted = true;
+        S_Init();
+
+        cls.soundRegistered = true;
+        S_BeginRegistration();
+
+        cls.uiStarted = true;
+        CL_InitUI();
+```
+Rediculous amount of stuff happening
+
+
+
 # Com_InitHunkMemory
 ```cpp
 void Com_InitHunkMemory( void )
