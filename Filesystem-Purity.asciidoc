@@ -2,6 +2,8 @@
 
 The filesystem purity is an enforcement where the remote server requires clients to only load the same paks. This is both an anti-cheat as it prevents loading hacked cgames and ui modules, and it enforces compatibility with modded servers.
 
+> *NOTE:
+> A server can theoretically transmit up to `2 x 4096` pak names total.*
 
 The client setups 2 tables of packs, based on the `serverinfo` received at connection time, *loaded paks* and *referenced paks*.
 
@@ -14,15 +16,23 @@ from the source code
 > separated checksums will be checked for files, with the
 > exception of .cfg and .dat files.
 
+In code, this table is
+
+```
+fs_serverPakNames[4096] // pak name
+fs_serverPaks[4096]     // pak checksum
+```
 
 
-*Referenced Paks:*
+- *Referenced Paks:*
 
 > The checksums and names of the pk3 files referenced at the server
 > are sent to the client and stored here. The client will use these
 > checksums to see if any pk3 files need to be auto-downloaded.
 
-
-> _NOTE:_
->
-> _The code that implements both of these are duplicated code that should be made DRY._
+```
+fs_serverReferencedPakNames[4096] // pak name
+fs_serverReferencedPaks[4096]     // pak checksum
+```
+> *NOTE:
+> The code that implements both of these are duplicated code that should be made DRY.*
