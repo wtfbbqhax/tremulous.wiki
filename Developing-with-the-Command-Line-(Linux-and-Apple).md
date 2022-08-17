@@ -6,13 +6,13 @@ For Linux and Apple users
 Prerequisites:
 1. Install Xcode command line tools
 2. Install Homebrew (optional)
+3. Ninja build system `brew install ninja` (recommended)
 
 ## How
+
 ```
 git@github.com:wtfbbqhax/tremulous.git
 cd tremulous/
-mkdir build
-cd build
-cmake ..
-make
+cmake -B build/ -G Ninja
+ninja
 ```
